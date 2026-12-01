@@ -126,9 +126,13 @@ table.rk th{font-size:12px;color:var(--muted);font-weight:600}
 .lay .sub label{display:flex;align-items:center;gap:6px}
 .lay.off .nm span{color:var(--muted);text-decoration:line-through}
 .lay .sub input{width:18px;height:18px;padding:0;accent-color:var(--accent)}
+.profbtn{all:unset;flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column}
+.profbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.profbtn .small{font-size:12px;line-height:1.2}
+.list .it.act{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:8px;padding-left:8px;padding-right:8px}
 </style>
 <header class="top">
-  <h1 id="shopTitle">Kasir Toko</h1>
+  <button type="button" id="profBtn" class="profbtn"><h1 id="shopTitle">Kasir Toko</h1><span id="profLbl" class="muted small"></span></button>
   <button class="chip" id="prnChip" type="button"><span class="dot"></span><span id="prnLabel">Printer</span></button>
 </header>
 
@@ -349,6 +353,15 @@ pukul 07.00 - 21.00</textarea>
     </div>
   </div>
   <div class="card">
+    <h2>Desain struk tersimpan</h2>
+    <p class="muted small" style="margin:0">Setiap desain menyimpan data toko, logo, susunan struk, dan pengaturan printernya sendiri. Perubahan di menu ini otomatis tersimpan ke desain yang sedang dipakai.</p>
+    <div class="list" id="profList"></div>
+    <div class="row">
+      <input id="profNew" placeholder="Nama desain baru, mis. Toko Cabang 2" class="grow">
+      <button class="btn pri" id="profAdd" type="button">Simpan sebagai desain baru</button>
+    </div>
+  </div>
+  <div class="card">
     <h2>Data toko di struk</h2>
     <label class="f">Nama toko<input id="stName"></label>
     <label class="f">Alamat<input id="stAddr"></label>
@@ -506,8 +519,16 @@ function barcodeCanvas(text,h){const bits=code128(text),quiet=10*2;let m=Math.fl
  const w=(bits.length+quiet)*m,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.fillStyle='#000';
  for(let i=0;i<bits.length;i++)if(bits[i]==='1')x.fillRect((i+10)*m,0,m,h);return center384(c)}
 
-let logoC=null;
-async function loadLogo(){logoC=null;if(S.logo){try{const i=await loadImg(S.logo);const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);logoC=center384(c)}catch(e){}}}
+let logoC=null;const logoCache={};
+async function logoFrom(src){if(!src)return null;try{const i=await loadImg(src);const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);return center384(c)}catch(e){return null}}
+async function loadLogo(){logoC=await logoFrom(S.logo);if(S.activeProf)logoCache[S.activeProf]=logoC}
+async function loadAllLogos(){for(const p of S.profiles||[])if(p.id!==S.activeProf)logoCache[p.id]=await logoFrom(p.data.logo)}
+/* ---------- desain struk (profil) ---------- */
+const PKEYS=['name','addr','phone','header','footer','cashier','logo','layout','nameSize','lineCh','itemStyle','shNo','shCashier','shUnit','shCount','cols','feed','method','pumps'];
+function profSnap(){const d={};PKEYS.forEach(k=>d[k]=S[k]===undefined?null:JSON.parse(JSON.stringify(S[k])));return d}
+function profSync(){const p=(S.profiles||[]).find(x=>x.id===S.activeProf);if(p)p.data=profSnap()}
+if(!Array.isArray(S.profiles)||!S.profiles.length){S.profiles=[{id:'pf1',label:'Toko 1',data:null}];S.activeProf='pf1';profSync();try{localStorage.setItem('kt_settings',JSON.stringify(S))}catch(e){}}
+function profLabel(){const p=S.profiles.find(x=>x.id===S.activeProf);return p?p.label:''}
 
 /* ---------- printer ---------- */
 const SPP='00001101-0000-1000-8000-00805f9b34fb';
@@ -621,7 +642,9 @@ const LAY_DEF=[{k:'logo',on:1,a:1,ln:0},{k:'name',on:1,a:1,ln:0},{k:'header',on:
 const LAY_LBL={logo:'Logo',name:'Nama toko',header:'Tulisan tambahan',addr:'Alamat',phone:'Telepon',info:'No, tanggal, kasir, pelanggan',items:'Daftar barang',sum:'Total & pembayaran',note:'Catatan transaksi',footer:'Tulisan penutup'};
 const LAY_FIXED={items:1,sum:1},LAY_NOALIGN={items:1,sum:1,logo:1};
 function layout(){const L=Array.isArray(S.layout)?S.layout.filter(x=>LAY_LBL[x.k]):[];LAY_DEF.forEach(dft=>{if(!L.find(x=>x.k===dft.k))L.push(Object.assign({},dft))});return L}
-function receiptDoc(t){if(t.style==='spbu')return spbuDoc(t);const d=Doc(),ch=S.lineCh||'-';const line=()=>{if(ch===' ')d.blank();else d.hr(ch)};
+function receiptDoc(t){const p=t.prof&&t.prof!==S.activeProf&&(S.profiles||[]).find(x=>x.id===t.prof);if(!p)return receiptDoc0(t);
+ const keep={};PKEYS.forEach(k=>keep[k]=S[k]);const lk=logoC;Object.assign(S,JSON.parse(JSON.stringify(p.data)));logoC=logoCache[p.id]||null;try{return receiptDoc0(t)}finally{Object.assign(S,keep);logoC=lk}}
+function receiptDoc0(t){if(t.style==='spbu')return spbuDoc(t);const d=Doc(),ch=S.lineCh||'-';const line=()=>{if(ch===' ')d.blank();else d.hr(ch)};
  const q=c=>String(c.qty).replace('.',',');
  const sec={
   logo:o=>{if(!logoC)return 0;d.img(logoC);return 1},
@@ -659,7 +682,7 @@ let layAsk=0;$('layReset').addEventListener('click',()=>{if(Date.now()-layAsk>30
 function resetPay(){$('paid').value='';$('disc').value='';$('custName').value='';$('custNote').value='';$('extraBox').open=false}
 async function checkout(doPrint){if(!cart.length){toast('Keranjang masih kosong');return}const total=cartTotal(),disc=cartDisc();let paid=payM==='Tunai'?num($('paid').value):total;if(!paid)paid=total;
  if(paid<total){toast('Uang dibayar kurang '+rp(total-paid));return}
- const t={id:nextId(),ts:Date.now(),cashier:S.cashier,items:cart.map(c=>({name:c.name,cat:c.cat,unit:c.unit,price:c.price,qty:c.qty,sub:c.sub})),total,paid,change:paid-total,disc,discPct:$('discType').value==='pct'&&disc?$('disc').value:'',method:payM,cust:$('custName').value.trim(),note:$('custNote').value.trim()};
+ const t={prof:S.activeProf,id:nextId(),ts:Date.now(),cashier:S.cashier,items:cart.map(c=>({name:c.name,cat:c.cat,unit:c.unit,price:c.price,qty:c.qty,sub:c.sub})),total,paid,change:paid-total,disc,discPct:$('discType').value==='pct'&&disc?$('disc').value:'',method:payM,cust:$('custName').value.trim(),note:$('custNote').value.trim()};
  trx.push(t);if(trx.length>5000)trx=trx.slice(-5000);save('kt_trx',trx);stockMove(t.items,-1);lowStockWarn(t.items);cart=[];resetPay();renderCart();
  toast(t.method==='Tunai'?'Tersimpan. Kembalian '+rp(t.change):'Tersimpan ('+t.method+')',4000);if(doPrint)await printDoc(receiptDoc(t))}
 $('payPrint').addEventListener('click',()=>checkout(true));
@@ -699,6 +722,7 @@ $('fVal').addEventListener('input',()=>{if(fM==='rp'){const n=num($('fVal').valu
 $('fQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('fVal').value=fM==='rp'?rpn(+b.dataset.v):b.dataset.v;fCalc()});
 async function fSubmit(doPrint){const t=fDraft();if(!t){toast('Pilih jenis BBM dulu');return}if(!(t.total>0)||!(t.items[0].qty>0)){toast('Isi jumlah Rupiah atau liter dulu');return}
  if(t.sim){await printDoc(spbuDoc(t));return}
+ t.prof=S.activeProf;
  S.rno=(S.rno|0)%9999+1;save('kt_settings',S);trx.push(t);if(trx.length>5000)trx=trx.slice(-5000);save('kt_trx',trx);stockMove(t.items,-1);lowStockWarn(t.items);renderFuel();$('fVal').value='';
  toast('Tersimpan: '+t.items[0].name+' '+vol3(t.items[0].qty)+' L, '+rp(t.total),3500);fCalc();if(doPrint)await printDoc(spbuDoc(t))}
 function simUI(){const on=$('fSim').checked;$('simBox').hidden=!on;$('fSave').hidden=on;$('fuelMode').classList.toggle('sim',on);$('fPrint').textContent=on?'Cetak struk simulasi':'Simpan & cetak struk';
@@ -786,10 +810,23 @@ const HELP={
  rawbt:'<b>Paling cocok untuk MPT-II.</b><ol class="steps"><li>Pasang aplikasi gratis <b>RawBT</b> dari Play Store.</li><li>Nyalakan printer, lalu pasangkan (pairing) di Pengaturan &gt; Bluetooth HP. PIN biasanya 0000 atau 1234.</li><li>Buka RawBT, pilih printer MPT-II di sana.</li><li>Kembali ke sini dan tekan Tes cetak. Struk akan dikirim lewat RawBT.</li></ol>',
  ble:'Untuk printer yang punya Bluetooth 4.0 (BLE). Tekan Sambungkan, lalu pilih printer di daftar (biasanya bernama MPT-II, Printer001 atau BlueTooth Printer). Kalau printer tidak muncul di daftar, printer Anda memakai Bluetooth klasik, jadi pilih cara <b>RawBT</b>.',
  serial:'Untuk Chrome Android versi terbaru. Pairing dulu printer di Pengaturan &gt; Bluetooth HP (PIN 0000 atau 1234), lalu tekan Sambungkan dan pilih printernya. Kalau gagal, pilih cara <b>RawBT</b>.'};
-function fillSettings(){$('stMode').value=S.mode;$('stPumps').value=String(S.pumps);$('stMethod').value=S.method;$('methodHelp').innerHTML=HELP[S.method];$('stCols').value=String(S.cols);$('stFeed').value=String(S.feed);
+function fillSettings(){renderProfs();$('stMode').value=S.mode;$('stPumps').value=String(S.pumps);$('stMethod').value=S.method;$('methodHelp').innerHTML=HELP[S.method];$('stCols').value=String(S.cols);$('stFeed').value=String(S.feed);
  $('stName').value=S.name;$('stAddr').value=S.addr;$('stPhone').value=S.phone;$('stCashier').value=S.cashier;$('stFooter').value=S.footer;$('stHeader').value=S.header||'';['shNo','shCashier','shUnit','shCount'].forEach(k=>$(k).checked=!!S[k]);drawLogoPv();renderLayout()}
 function drawLogoPv(){const c=$('logoPv');if(logoC){c.width=logoC.width;c.height=logoC.height;c.getContext('2d').drawImage(logoC,0,0);c.hidden=false;$('stLogoDel').hidden=false}else{c.hidden=true;$('stLogoDel').hidden=true}}
-function saveSet(){save('kt_settings',S);$('shopTitle').textContent=S.name||'Kasir Toko';updChip()}
+function saveSet(){profSync();save('kt_settings',S);$('shopTitle').textContent=S.name||'Kasir Toko';$('profLbl').textContent=S.profiles.length>1?'Desain: '+profLabel()+' ▾':'';updChip()}
+async function profUse(id){const p=S.profiles.find(x=>x.id===id);if(!p)return;profSync();S.activeProf=id;PKEYS.forEach(k=>{if(p.data&&k in p.data&&p.data[k]!==null)S[k]=JSON.parse(JSON.stringify(p.data[k]));else S[k]=DEF_SET[k]});
+ P.ch=null;P.writer=null;await loadLogo();saveSet();renderProfs();if(!$('v-atur').hidden)fillSettings();if(S.mode==='bbm')fCalc();toast('Memakai desain: '+p.label)}
+function renderProfs(){const el=$('profList');if(!el)return;el.innerHTML=S.profiles.map(p=>`<div class="it${p.id===S.activeProf?' act':''}" data-id="${p.id}"><div class="grow"><b>${esc(p.label)}</b><div class="muted small">${esc((p.data&&p.data.name)||'')}${p.id===S.activeProf?' · sedang dipakai':''}</div></div>
+ ${p.id===S.activeProf?'':'<button class="btn sm pri" type="button" data-a="use">Pakai</button>'}<button class="btn sm" type="button" data-a="ren">Ganti nama</button>${S.profiles.length>1?'<button class="btn sm danger" type="button" data-a="del">Hapus</button>':''}</div>`).join('')}
+$('profAdd').addEventListener('click',async()=>{const label=$('profNew').value.trim()||('Toko '+(S.profiles.length+1));profSync();const id='pf'+uid();S.profiles.push({id,label,data:profSnap()});logoCache[id]=logoC;$('profNew').value='';await profUse(id);toast('Desain "'+label+'" dibuat dari desain sekarang. Silakan ubah data tokonya.',4500)});
+$('profList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.it').dataset.id;const p=S.profiles.find(x=>x.id===id);if(!p)return;
+ if(b.dataset.a==='use')profUse(id);
+ else if(b.dataset.a==='ren'){openModal(`<h3>Ganti nama desain</h3><label class="f">Nama desain<input id="prName" value="${esc(p.label)}"></label><div class="row"><button class="btn grow" type="button" data-close>Batal</button><button class="btn pri grow" type="button" id="prOk">Simpan</button></div>`);
+  $('prOk').addEventListener('click',()=>{p.label=$('prName').value.trim()||p.label;saveSet();renderProfs();closeModal()})}
+ else if(b.dataset.a==='del'){if(delAsk[id]&&Date.now()-delAsk[id]<3000){S.profiles=S.profiles.filter(x=>x.id!==id);delete logoCache[id];if(S.activeProf===id)profUse(S.profiles[0].id);else{saveSet();renderProfs()}toast('Desain dihapus')}else{delAsk[id]=Date.now();b.textContent='Yakin?';setTimeout(()=>{if(b.isConnected)b.textContent='Hapus'},3000)}}});
+$('profBtn').addEventListener('click',()=>{if(S.profiles.length<2){show('atur');return}
+ openModal(`<h3>Pilih desain struk</h3><div class="list">${S.profiles.map(p=>`<div class="it${p.id===S.activeProf?' act':''}"><div class="grow"><b>${esc(p.label)}</b><div class="muted small">${esc((p.data&&p.data.name)||'')}</div></div><button class="btn sm ${p.id===S.activeProf?'':'pri'}" type="button" data-pick="${p.id}">${p.id===S.activeProf?'Dipakai':'Pakai'}</button></div>`).join('')}</div><button class="btn" type="button" data-close>Tutup</button>`);
+ $('sheet').querySelectorAll('[data-pick]').forEach(x=>x.addEventListener('click',()=>{closeModal();if(x.dataset.pick!==S.activeProf)profUse(x.dataset.pick)}))});
 $('stMethod').addEventListener('change',()=>{S.method=$('stMethod').value;$('methodHelp').innerHTML=HELP[S.method];saveSet()});
 $('stMode').addEventListener('change',()=>{S.mode=$('stMode').value;saveSet();applyMode()});
 $('stPumps').addEventListener('change',()=>{S.pumps=+$('stPumps').value;saveSet();renderFuel()});
@@ -805,10 +842,10 @@ $('bkCopy').addEventListener('click',async()=>{const t=$('bkText');try{await nav
 let bkAsk=0;$('bkLoad').addEventListener('click',()=>{const t=$('bkText');if(t.hidden||!t.value.trim()){t.hidden=false;t.value='';t.focus();toast('Tempel kode cadangan di kotak, lalu tekan Pulihkan lagi',5000);return}
  let d;try{d=JSON.parse(t.value)}catch(e){toast('Kode cadangan tidak valid');return}if(!d||d.app!=='kasir-thermal'){toast('Kode cadangan tidak valid');return}
  if(Date.now()-bkAsk>4000){bkAsk=Date.now();toast('Data sekarang akan diganti. Tekan Pulihkan sekali lagi untuk lanjut.',4000);return}
- products=d.products||[];trx=d.trx||[];S=Object.assign({},DEF_SET,d.settings||{});save('kt_products',products);save('kt_trx',trx);saveSet();loadLogo().then(()=>{fillSettings();renderGrid();toast('Data berhasil dipulihkan')})});
+ products=d.products||[];trx=d.trx||[];S=Object.assign({},DEF_SET,d.settings||{});if(!Array.isArray(S.profiles)||!S.profiles.length){S.profiles=[{id:'pf1',label:'Toko 1',data:null}];S.activeProf='pf1'}save('kt_products',products);save('kt_trx',trx);saveSet();loadLogo().then(loadAllLogos).then(()=>{fillSettings();renderGrid();toast('Data berhasil dipulihkan')})});
 
 /* ---------- mulai ---------- */
-$('shopTitle').textContent=S.name;renderGrid();renderCart();updChip();applyMode();loadLogo().then(()=>{if(S.mode==='bbm')fCalc()});
+saveSet();renderGrid();renderCart();updChip();applyMode();loadLogo().then(()=>{if(S.mode==='bbm')fCalc();return loadAllLogos()});
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
