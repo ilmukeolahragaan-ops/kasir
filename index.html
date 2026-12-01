@@ -116,6 +116,16 @@ table.rk th,table.rk td{padding:6px 4px;border-bottom:1px solid var(--line);text
 table.rk th:first-child,table.rk td:first-child{text-align:left}
 table.rk th{font-size:12px;color:var(--muted);font-weight:600}
 .cart-item .nm button{all:unset;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.lay{display:grid;grid-template-columns:1fr auto auto;gap:6px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.lay:last-child{border-bottom:0}
+.lay .nm{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}
+.lay .nm input{width:20px;height:20px;accent-color:var(--accent)}
+.lay select{width:auto;padding:6px 8px;font-size:13px}
+.lay .mv{display:flex;gap:4px}
+.lay .sub{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.lay .sub label{display:flex;align-items:center;gap:6px}
+.lay.off .nm span{color:var(--muted);text-decoration:line-through}
+.lay .sub input{width:18px;height:18px;padding:0;accent-color:var(--accent)}
 </style>
 <header class="top">
   <h1 id="shopTitle">Kasir Toko</h1>
@@ -356,6 +366,19 @@ pukul 07.00 - 21.00</textarea>
     <button class="btn pri" id="stSave" type="button">Simpan pengaturan</button>
   </div>
   <div class="card">
+    <h2>Susunan struk toko</h2>
+    <p class="muted small" style="margin:0">Atur urutan bagian dengan tombol ▲ ▼, pilih posisi tulisan, dan beri garis pemisah. Pratinjau di bawah langsung berubah.</p>
+    <div class="list" id="layList"></div>
+    <div class="row">
+      <label class="f">Ukuran nama toko<select id="layName"><option value="big">Besar</option><option value="bold">Tebal</option><option value="normal">Biasa</option></select></label>
+      <label class="f">Gaya garis<select id="layLine"><option value="-">- - - - -</option><option value="=">= = = = =</option><option value=".">. . . . .</option><option value="*">* * * * *</option><option value=" ">Baris kosong</option></select></label>
+      <label class="f">Baris barang<select id="layItem"><option value="two">2 baris (nama, lalu jumlah x harga)</option><option value="one">1 baris (jumlah + nama, harga)</option></select></label>
+    </div>
+    <div class="label">Pratinjau</div>
+    <div class="paper" id="layPv"></div>
+    <button class="btn sm" id="layReset" type="button">Kembalikan susunan awal</button>
+  </div>
+  <div class="card">
     <h2>Cadangan data</h2>
     <p class="muted small" style="margin:0">Semua data tersimpan di HP ini saja. Salin kode cadangan secara berkala lalu simpan (misalnya kirim ke WhatsApp sendiri).</p>
     <div class="row">
@@ -594,16 +617,45 @@ $('quickPay').addEventListener('click',e=>{const b=e.target.closest('button');if
 let clr=0;$('clearCart').addEventListener('click',()=>{if(!cart.length)return;if(Date.now()-clr>3000){clr=Date.now();toast('Ketuk "Kosongkan" sekali lagi untuk menghapus semua isi keranjang');return}cart=[];resetPay();renderCart()});
 
 function nextId(){const d=new Date(),k=dayKey(d).replace(/-/g,'');const n=trx.filter(t=>t.id.indexOf(k)===4).length+1;return 'TRX-'+k+'-'+String(n).padStart(3,'0')}
-function receiptDoc(t){if(t.style==='spbu')return spbuDoc(t);const d=Doc();if(logoC)d.img(logoC);d.tx(S.name,{a:1,big:true});if(S.header)d.tx(S.header,{a:1});if(S.addr)d.tx(S.addr,{a:1});if(S.phone)d.tx(S.phone,{a:1});d.hr();
- if(S.shNo)d.lr('No',t.id);d.lr(fmtDT(t.ts),S.shCashier&&t.cashier?'Kasir: '+t.cashier:'');if(t.cust)d.tx('Pelanggan: '+t.cust);d.hr();
+const LAY_DEF=[{k:'logo',on:1,a:1,ln:0},{k:'name',on:1,a:1,ln:0},{k:'header',on:1,a:1,ln:0},{k:'addr',on:1,a:1,ln:0},{k:'phone',on:1,a:1,ln:1},{k:'info',on:1,a:0,ln:1},{k:'items',on:1,a:0,ln:1},{k:'sum',on:1,a:0,ln:1},{k:'note',on:1,a:0,ln:1},{k:'footer',on:1,a:1,ln:0}];
+const LAY_LBL={logo:'Logo',name:'Nama toko',header:'Tulisan tambahan',addr:'Alamat',phone:'Telepon',info:'No, tanggal, kasir, pelanggan',items:'Daftar barang',sum:'Total & pembayaran',note:'Catatan transaksi',footer:'Tulisan penutup'};
+const LAY_FIXED={items:1,sum:1},LAY_NOALIGN={items:1,sum:1,logo:1};
+function layout(){const L=Array.isArray(S.layout)?S.layout.filter(x=>LAY_LBL[x.k]):[];LAY_DEF.forEach(dft=>{if(!L.find(x=>x.k===dft.k))L.push(Object.assign({},dft))});return L}
+function receiptDoc(t){if(t.style==='spbu')return spbuDoc(t);const d=Doc(),ch=S.lineCh||'-';const line=()=>{if(ch===' ')d.blank();else d.hr(ch)};
  const q=c=>String(c.qty).replace('.',',');
- t.items.forEach(c=>{d.tx(c.name);d.lr(c.cat==='bbm'?' '+fmtL(c.qty)+' L x '+rpn(c.price):' '+q(c)+(S.shUnit?' '+c.unit:'')+' x '+rpn(c.price),rpn(c.sub))});
- d.hr();if(S.shCount)d.lr('Jumlah barang',String(Math.round(t.items.reduce((a,c)=>a+(c.cat==='bbm'?1:c.qty),0)*1000)/1000).replace('.',','));
+ const sec={
+  logo:o=>{if(!logoC)return 0;d.img(logoC);return 1},
+  name:o=>{const ns=S.nameSize||'big';d.tx(S.name,{a:o.a,big:ns==='big',b:ns!=='normal'});return 1},
+  header:o=>{if(!S.header)return 0;d.tx(S.header,{a:o.a});return 1},
+  addr:o=>{if(!S.addr)return 0;d.tx(S.addr,{a:o.a});return 1},
+  phone:o=>{if(!S.phone)return 0;d.tx(S.phone,{a:o.a});return 1},
+  info:o=>{const ks=S.shCashier&&t.cashier?'Kasir: '+t.cashier:'';if(o.a===0){if(S.shNo)d.lr('No',t.id);d.lr(fmtDT(t.ts),ks)}else{if(S.shNo)d.tx('No: '+t.id,{a:o.a});d.tx(fmtDT(t.ts),{a:o.a});if(ks)d.tx(ks,{a:o.a})}if(t.cust)d.tx('Pelanggan: '+t.cust,{a:o.a});return 1},
+  items:o=>{t.items.forEach(c=>{const qs=c.cat==='bbm'?fmtL(c.qty)+' L':q(c)+(S.shUnit?' '+c.unit:'');
+   if(S.itemStyle==='one'){d.lr(qs+' '+c.name,rpn(c.sub))}else{d.tx(c.name);d.lr(' '+qs+' x '+rpn(c.price),rpn(c.sub))}});return 1},
+  sum:o=>{if(S.shCount)d.lr('Jumlah barang',String(Math.round(t.items.reduce((a,c)=>a+(c.cat==='bbm'?1:c.qty),0)*1000)/1000).replace('.',','));
  if(t.disc){d.lr('Subtotal',rp(t.total+t.disc));d.lr('Diskon'+(t.discPct?' '+t.discPct+'%':''),'-'+rp(t.disc))}
  d.lr('TOTAL',rp(t.total),{b:true});const m=t.method||'Tunai';if(m==='Tunai'){d.lr('Tunai',rp(t.paid));d.lr('Kembali',rp(t.change))}else d.lr('Dibayar via',m);
- if(t.note){d.hr();d.tx(t.note)}
- const L=t.items.filter(c=>c.cat==='bbm').reduce((a,c)=>a+c.qty,0);if(L>0)d.lr('Total BBM',fmtL(L)+' L');d.hr();
- if(S.footer)d.tx(S.footer,{a:1});return d}
+   const L=t.items.filter(c=>c.cat==='bbm').reduce((a,c)=>a+c.qty,0);if(L>0)d.lr('Total BBM',fmtL(L)+' L');return 1},
+  note:o=>{if(!t.note)return 0;d.tx(t.note,{a:o.a});return 1},
+  footer:o=>{if(!S.footer)return 0;d.tx(S.footer,{a:o.a});return 1}};
+ const lay=layout();lay.forEach((o,i)=>{if(!o.on&&!LAY_FIXED[o.k])return;const n=d.ops.length;const did=sec[o.k](o);if(did&&o.ln&&d.ops.length>n&&i<lay.length-1)line()});return d}
+const SAMPLE_T=()=>({id:'TRX-'+dayKey(new Date()).replace(/-/g,'')+'-001',ts:Date.now(),cashier:S.cashier||'Kasir',cust:'Bu Siti',note:'Contoh catatan',items:[{name:'Mi Instan Goreng',cat:'toko',unit:'pcs',price:3500,qty:2,sub:7000},{name:'Gula Pasir 1 kg',cat:'toko',unit:'kg',price:18000,qty:1,sub:18000}],total:24000,disc:1000,paid:50000,change:26000,method:'Tunai'});
+function renderLayout(){const L=layout(),el=$('layList');if(!el)return;
+ el.innerHTML=L.map((o,i)=>`<div class="lay${o.on||LAY_FIXED[o.k]?'':' off'}" data-i="${i}"><div class="nm">${LAY_FIXED[o.k]?'':`<input type="checkbox" data-a="on" ${o.on?'checked':''} aria-label="Tampilkan">`}<span>${LAY_LBL[o.k]}</span></div>
+  ${LAY_NOALIGN[o.k]?'<span></span>':`<select data-a="a" aria-label="Posisi"><option value="0" ${o.a===0?'selected':''}>Kiri</option><option value="1" ${o.a===1?'selected':''}>Tengah</option><option value="2" ${o.a===2?'selected':''}>Kanan</option></select>`}
+  <div class="mv"><button class="qtybtn" type="button" data-a="up" aria-label="Naik" ${i===0?'disabled':''}>▲</button><button class="qtybtn" type="button" data-a="dn" aria-label="Turun" ${i===L.length-1?'disabled':''}>▼</button></div>
+  <div class="sub"><label><input type="checkbox" data-a="ln" ${o.ln?'checked':''}> Garis di bawahnya</label></div></div>`).join('');
+ $('layName').value=S.nameSize||'big';$('layLine').value=S.lineCh||'-';$('layItem').value=S.itemStyle||'two';
+ const t=trx.slice().reverse().find(x=>x.style!=='spbu')||SAMPLE_T();renderPaper($('layPv'),receiptDoc(t))}
+function layChange(fn){const L=layout();fn(L);S.layout=L;save('kt_settings',S);renderLayout()}
+$('layList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.lay').dataset.i;
+ layChange(L=>{const j=b.dataset.a==='up'?i-1:i+1;if(j<0||j>=L.length)return;const x=L[i];L[i]=L[j];L[j]=x})});
+$('layList').addEventListener('change',e=>{const t=e.target,i=+t.closest('.lay').dataset.i;layChange(L=>{const o=L[i];if(t.dataset.a==='on')o.on=t.checked?1:0;else if(t.dataset.a==='ln')o.ln=t.checked?1:0;else if(t.dataset.a==='a')o.a=+t.value})});
+$('layName').addEventListener('change',()=>{S.nameSize=$('layName').value;saveSet();renderLayout()});
+$('layLine').addEventListener('change',()=>{S.lineCh=$('layLine').value;saveSet();renderLayout()});
+$('layItem').addEventListener('change',()=>{S.itemStyle=$('layItem').value;saveSet();renderLayout()});
+['shNo','shCashier','shUnit','shCount'].forEach(k=>$(k).addEventListener('change',()=>{S[k]=$(k).checked;saveSet();renderLayout()}));
+let layAsk=0;$('layReset').addEventListener('click',()=>{if(Date.now()-layAsk>3000){layAsk=Date.now();toast('Tekan sekali lagi untuk mengembalikan susunan awal');return}S.layout=null;S.nameSize='big';S.lineCh='-';S.itemStyle='two';saveSet();renderLayout();toast('Susunan awal dikembalikan')});
 function resetPay(){$('paid').value='';$('disc').value='';$('custName').value='';$('custNote').value='';$('extraBox').open=false}
 async function checkout(doPrint){if(!cart.length){toast('Keranjang masih kosong');return}const total=cartTotal(),disc=cartDisc();let paid=payM==='Tunai'?num($('paid').value):total;if(!paid)paid=total;
  if(paid<total){toast('Uang dibayar kurang '+rp(total-paid));return}
@@ -735,7 +787,7 @@ const HELP={
  ble:'Untuk printer yang punya Bluetooth 4.0 (BLE). Tekan Sambungkan, lalu pilih printer di daftar (biasanya bernama MPT-II, Printer001 atau BlueTooth Printer). Kalau printer tidak muncul di daftar, printer Anda memakai Bluetooth klasik, jadi pilih cara <b>RawBT</b>.',
  serial:'Untuk Chrome Android versi terbaru. Pairing dulu printer di Pengaturan &gt; Bluetooth HP (PIN 0000 atau 1234), lalu tekan Sambungkan dan pilih printernya. Kalau gagal, pilih cara <b>RawBT</b>.'};
 function fillSettings(){$('stMode').value=S.mode;$('stPumps').value=String(S.pumps);$('stMethod').value=S.method;$('methodHelp').innerHTML=HELP[S.method];$('stCols').value=String(S.cols);$('stFeed').value=String(S.feed);
- $('stName').value=S.name;$('stAddr').value=S.addr;$('stPhone').value=S.phone;$('stCashier').value=S.cashier;$('stFooter').value=S.footer;$('stHeader').value=S.header||'';['shNo','shCashier','shUnit','shCount'].forEach(k=>$(k).checked=!!S[k]);drawLogoPv()}
+ $('stName').value=S.name;$('stAddr').value=S.addr;$('stPhone').value=S.phone;$('stCashier').value=S.cashier;$('stFooter').value=S.footer;$('stHeader').value=S.header||'';['shNo','shCashier','shUnit','shCount'].forEach(k=>$(k).checked=!!S[k]);drawLogoPv();renderLayout()}
 function drawLogoPv(){const c=$('logoPv');if(logoC){c.width=logoC.width;c.height=logoC.height;c.getContext('2d').drawImage(logoC,0,0);c.hidden=false;$('stLogoDel').hidden=false}else{c.hidden=true;$('stLogoDel').hidden=true}}
 function saveSet(){save('kt_settings',S);$('shopTitle').textContent=S.name||'Kasir Toko';updChip()}
 $('stMethod').addEventListener('change',()=>{S.method=$('stMethod').value;$('methodHelp').innerHTML=HELP[S.method];saveSet()});
@@ -743,9 +795,9 @@ $('stMode').addEventListener('change',()=>{S.mode=$('stMode').value;saveSet();ap
 $('stPumps').addEventListener('change',()=>{S.pumps=+$('stPumps').value;saveSet();renderFuel()});
 $('stCols').addEventListener('change',()=>{S.cols=+$('stCols').value;saveSet()});
 $('stFeed').addEventListener('change',()=>{S.feed=+$('stFeed').value;saveSet()});
-$('stSave').addEventListener('click',()=>{setTimeout(fCalc,0);S.name=$('stName').value.trim()||'TOKO SAYA';S.addr=$('stAddr').value.trim();S.phone=$('stPhone').value.trim();S.cashier=$('stCashier').value.trim();S.footer=$('stFooter').value.trim();S.header=$('stHeader').value.trim();['shNo','shCashier','shUnit','shCount'].forEach(k=>S[k]=$(k).checked);saveSet();toast('Pengaturan disimpan')});
-$('stLogo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const img=await loadImg(await fileToDataURL(f));const c=mono(img,Math.min(256,img.width),'thr',128);S.logo=c.toDataURL('image/png');await loadLogo();saveSet();drawLogoPv();toast('Logo disimpan')}catch(er){toast(er.message)}});
-$('stLogoDel').addEventListener('click',()=>{S.logo='';logoC=null;saveSet();drawLogoPv();$('stLogo').value=''});
+$('stSave').addEventListener('click',()=>{setTimeout(fCalc,0);S.name=$('stName').value.trim()||'TOKO SAYA';S.addr=$('stAddr').value.trim();S.phone=$('stPhone').value.trim();S.cashier=$('stCashier').value.trim();S.footer=$('stFooter').value.trim();S.header=$('stHeader').value.trim();['shNo','shCashier','shUnit','shCount'].forEach(k=>S[k]=$(k).checked);saveSet();renderLayout();toast('Pengaturan disimpan')});
+$('stLogo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const img=await loadImg(await fileToDataURL(f));const c=mono(img,Math.min(256,img.width),'thr',128);S.logo=c.toDataURL('image/png');await loadLogo();saveSet();drawLogoPv();renderLayout();toast('Logo disimpan')}catch(er){toast(er.message)}});
+$('stLogoDel').addEventListener('click',()=>{S.logo='';logoC=null;saveSet();drawLogoPv();renderLayout();$('stLogo').value=''});
 $('stConnect').addEventListener('click',async()=>{try{await connect()}catch(e){toast(e.message||String(e),6000)}});
 $('stTest').addEventListener('click',()=>{const d=Doc();d.tx('TES CETAK',{a:1,big:true});d.tx('Printer siap dipakai',{a:1});d.hr();d.raw('12345678901234567890123456789012345678901234567890'.slice(0,d.C));d.tx('ABCDEFGHIJKLMNOPQRSTUVWXYZ');d.tx('abcdefghijklmnopqrstuvwxyz 0123456789');d.lr('Kiri','Kanan');d.tx('Tebal',{b:true});d.hr();d.img(qrCanvas('Tes printer OK',180));d.tx(fmtDT(Date.now()),{a:1});printDoc(d)});
 $('bkMake').addEventListener('click',()=>{$('bkText').hidden=false;$('bkCopy').hidden=false;$('bkText').value=JSON.stringify({app:'kasir-thermal',v:1,products,trx,settings:S});toast('Kode cadangan dibuat. Salin dan simpan.')});
