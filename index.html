@@ -348,7 +348,7 @@ pukul 07.00 - 21.00</textarea>
       <select id="stMethod">
         <option value="ble">Bluetooth langsung (Chrome)</option>
         <option value="rawbt">Lewat aplikasi RawBT (paling cocok untuk MPT-II)</option>
-        <option value="serial">Bluetooth serial (Chrome terbaru)</option>
+        <option value="serial">Bluetooth serial (laptop / Chrome terbaru)</option>
       </select>
     </label>
     <div class="note" id="methodHelp"></div>
@@ -548,7 +548,7 @@ async function connect(){
   P.dev=dev;dev.addEventListener('gattserverdisconnected',()=>{P.ch=null;updChip()});
   const server=await dev.gatt.connect();const c=await findChar(server);if(!c)throw new Error('Printer tersambung, tapi jalur cetaknya tidak ditemukan. Coba cara RawBT.');P.ch=c;updChip();toast('Printer tersambung: '+(dev.name||'printer'));return}
  if(S.method==='serial'){if(!('serial' in navigator))throw new Error('Chrome di HP ini belum mendukung Bluetooth serial. Perbarui Chrome atau pilih cara RawBT.');
-  let port;try{port=await navigator.serial.requestPort({allowedBluetoothServiceClassIds:[SPP],filters:[{bluetoothServiceClassId:SPP}]})}catch(e){if(e.name==='NotFoundError')throw new Error('Tidak ada printer dipilih. Pastikan printer sudah di-pairing di Pengaturan Bluetooth HP.');if(blocked(e))throw new Error(BLOCK_MSG);throw e}
+  let port;try{port=await navigator.serial.requestPort(/android/i.test(navigator.userAgent)?{allowedBluetoothServiceClassIds:[SPP],filters:[{bluetoothServiceClassId:SPP}]}:{})}catch(e){if(e.name==='NotFoundError')throw new Error('Tidak ada printer dipilih. Pastikan printer sudah di-pairing di Pengaturan Bluetooth HP.');if(blocked(e))throw new Error(BLOCK_MSG);throw e}
   await port.open({baudRate:9600});P.port=port;P.writer=port.writable.getWriter();updChip();toast('Printer tersambung');}
 }
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));return btoa(s)}
@@ -809,7 +809,7 @@ $('printRekap').addEventListener('click',()=>{const list=dayTrx(),s=summary(list
 const HELP={
  rawbt:'<b>Paling cocok untuk MPT-II.</b><ol class="steps"><li>Pasang aplikasi gratis <b>RawBT</b> dari Play Store.</li><li>Nyalakan printer, lalu pasangkan (pairing) di Pengaturan &gt; Bluetooth HP. PIN biasanya 0000 atau 1234.</li><li>Buka RawBT, pilih printer MPT-II di sana.</li><li>Kembali ke sini dan tekan Tes cetak. Struk akan dikirim lewat RawBT.</li></ol>',
  ble:'Untuk printer yang punya Bluetooth 4.0 (BLE). Tekan Sambungkan, lalu pilih printer di daftar (biasanya bernama MPT-II, Printer001 atau BlueTooth Printer). Kalau printer tidak muncul di daftar, printer Anda memakai Bluetooth klasik, jadi pilih cara <b>RawBT</b>.',
- serial:'Untuk Chrome Android versi terbaru. Pairing dulu printer di Pengaturan &gt; Bluetooth HP (PIN 0000 atau 1234), lalu tekan Sambungkan dan pilih printernya. Kalau gagal, pilih cara <b>RawBT</b>.'};
+ serial:'Untuk laptop (Chrome/Edge di Windows) dan Chrome Android versi terbaru. Pairing dulu printer di Pengaturan &gt; Bluetooth HP (PIN 0000 atau 1234), lalu tekan Sambungkan dan pilih printernya. Kalau gagal, pilih cara <b>RawBT</b>.'};
 function fillSettings(){renderProfs();$('stMode').value=S.mode;$('stPumps').value=String(S.pumps);$('stMethod').value=S.method;$('methodHelp').innerHTML=HELP[S.method];$('stCols').value=String(S.cols);$('stFeed').value=String(S.feed);
  $('stName').value=S.name;$('stAddr').value=S.addr;$('stPhone').value=S.phone;$('stCashier').value=S.cashier;$('stFooter').value=S.footer;$('stHeader').value=S.header||'';['shNo','shCashier','shUnit','shCount'].forEach(k=>$(k).checked=!!S[k]);drawLogoPv();renderLayout()}
 function drawLogoPv(){const c=$('logoPv');if(logoC){c.width=logoC.width;c.height=logoC.height;c.getContext('2d').drawImage(logoC,0,0);c.hidden=false;$('stLogoDel').hidden=false}else{c.hidden=true;$('stLogoDel').hidden=true}}
