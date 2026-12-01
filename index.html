@@ -330,6 +330,15 @@ pukul 07.00 - 21.00</textarea>
 <!-- PENGATURAN -->
 <section class="view" id="v-atur" hidden>
   <div class="card">
+    <h2>Desain struk tersimpan</h2>
+    <p class="muted small" style="margin:0">Setiap desain menyimpan data toko, logo, susunan struk, dan pengaturan printernya sendiri. Perubahan di menu ini otomatis tersimpan ke desain yang sedang dipakai.</p>
+    <div class="list" id="profList"></div>
+    <div class="row">
+      <input id="profNew" placeholder="Nama desain baru, mis. Toko Cabang 2" class="grow">
+      <button class="btn pri" id="profAdd" type="button">Simpan sebagai desain baru</button>
+    </div>
+  </div>
+  <div class="card">
     <h2>Printer</h2>
     <label class="f">Tampilan kasir
       <select id="stMode"><option value="toko">Toko (pakai keranjang)</option><option value="bbm">Bensin saja</option></select>
@@ -350,15 +359,6 @@ pukul 07.00 - 21.00</textarea>
     <div class="row">
       <label class="f">Huruf per baris<select id="stCols"><option value="32">32 (standar 58 mm)</option><option value="42">42 (huruf kecil)</option></select></label>
       <label class="f">Jarak kertas setelah cetak<select id="stFeed"><option value="2">2 baris</option><option value="3" selected>3 baris</option><option value="5">5 baris</option></select></label>
-    </div>
-  </div>
-  <div class="card">
-    <h2>Desain struk tersimpan</h2>
-    <p class="muted small" style="margin:0">Setiap desain menyimpan data toko, logo, susunan struk, dan pengaturan printernya sendiri. Perubahan di menu ini otomatis tersimpan ke desain yang sedang dipakai.</p>
-    <div class="list" id="profList"></div>
-    <div class="row">
-      <input id="profNew" placeholder="Nama desain baru, mis. Toko Cabang 2" class="grow">
-      <button class="btn pri" id="profAdd" type="button">Simpan sebagai desain baru</button>
     </div>
   </div>
   <div class="card">
