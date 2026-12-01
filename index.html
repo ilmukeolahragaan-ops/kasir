@@ -115,6 +115,7 @@ table.rk{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numer
 table.rk th,table.rk td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
 table.rk th:first-child,table.rk td:first-child{text-align:left}
 table.rk th{font-size:12px;color:var(--muted);font-weight:600}
+.cart-item .nm button{all:unset;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 </style>
 <header class="top">
   <h1 id="shopTitle">Kasir Toko</h1>
@@ -155,7 +156,8 @@ table.rk th{font-size:12px;color:var(--muted);font-weight:600}
   <div id="tokoMode" class="view" style="gap:14px" hidden>
   <div class="card">
     <div class="row">
-      <input id="q" type="search" placeholder="Cari barang / bensin..." class="grow" autocomplete="off">
+      <input id="q" type="search" placeholder="Cari barang..." class="grow" autocomplete="off">
+      <button class="btn pri" id="manualAdd" type="button">+ Barang manual</button>
     </div>
     <div class="seg" id="catSeg">
       <button type="button" data-cat="all" aria-pressed="true">Semua</button>
@@ -168,12 +170,32 @@ table.rk th{font-size:12px;color:var(--muted);font-weight:600}
   <div class="card">
     <div class="row"><h2 class="grow">Keranjang</h2><button class="btn sm danger" id="clearCart" type="button">Kosongkan</button></div>
     <div id="cart"></div>
+    <div class="total"><span class="label">Subtotal</span><span class="money" id="cartSub">Rp0</span></div>
+    <div class="row">
+      <label class="f">Diskon<input id="disc" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+      <label class="f" style="flex:0 0 110px;min-width:0">Jenis<select id="discType"><option value="rp">Rupiah</option><option value="pct">Persen %</option></select></label>
+    </div>
     <div class="total"><span class="label">Total</span><span class="big" id="cartTotal">Rp0</span></div>
+    <div class="label">Cara bayar</div>
+    <div class="seg" id="payMethod">
+      <button type="button" data-m="Tunai" aria-pressed="true">Tunai</button>
+      <button type="button" data-m="QRIS" aria-pressed="false">QRIS</button>
+      <button type="button" data-m="Transfer" aria-pressed="false">Transfer</button>
+      <button type="button" data-m="Lainnya" aria-pressed="false">Lainnya</button>
+    </div>
+    <div id="cashBox" style="display:flex;flex-direction:column;gap:10px">
     <label class="f">Uang dibayar (Rp)
       <input id="paid" inputmode="numeric" placeholder="0" autocomplete="off">
     </label>
     <div class="quick" id="quickPay"></div>
     <div class="total"><span class="label">Kembalian</span><span class="money" style="font-size:19px;font-weight:700" id="change">Rp0</span></div>
+    </div>
+    <details id="extraBox"><summary>Tambahan (nama pelanggan, catatan)</summary>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+        <label class="f">Nama pelanggan<input id="custName" autocomplete="off"></label>
+        <label class="f">Catatan di struk<textarea id="custNote" style="min-height:60px" placeholder="mis. Pesanan diambil besok pagi"></textarea></label>
+      </div>
+    </details>
     <div class="row">
       <button class="btn pri grow" id="payPrint" type="button">Simpan &amp; cetak struk</button>
       <button class="btn" id="payOnly" type="button">Simpan saja</button>
@@ -296,7 +318,7 @@ pukul 07.00 - 21.00</textarea>
   <div class="card">
     <h2>Printer</h2>
     <label class="f">Tampilan kasir
-      <select id="stMode"><option value="bbm">Bensin saja (struk model SPBU)</option><option value="toko">Toko + bensin (pakai keranjang)</option></select>
+      <select id="stMode"><option value="toko">Toko (pakai keranjang)</option><option value="bbm">Bensin saja</option></select>
     </label>
     <label class="f">Jumlah pompa / nozzle<select id="stPumps"><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
     <label class="f">Cara menyambung
@@ -323,6 +345,12 @@ pukul 07.00 - 21.00</textarea>
     <label class="f">No. HP / telepon<input id="stPhone"></label>
     <label class="f">Nama kasir<input id="stCashier"></label>
     <label class="f">Tulisan di bawah struk<textarea id="stFooter" style="min-height:70px"></textarea></label>
+    <label class="f">Tulisan tambahan di bawah nama toko (opsional)<textarea id="stHeader" style="min-height:60px" placeholder="mis. Menjual sembako, alat tulis, pulsa"></textarea></label>
+    <div class="label" style="margin-top:4px">Yang ditampilkan di struk toko</div>
+    <label class="simtoggle"><input type="checkbox" id="shNo"> Nomor struk</label>
+    <label class="simtoggle"><input type="checkbox" id="shCashier"> Nama kasir</label>
+    <label class="simtoggle"><input type="checkbox" id="shUnit"> Satuan barang (pcs, kg, ...)</label>
+    <label class="simtoggle"><input type="checkbox" id="shCount"> Jumlah barang</label>
     <label class="f">Logo di atas struk (opsional)<input id="stLogo" type="file" accept="image/*"></label>
     <div class="row"><canvas class="pv" id="logoPv" width="1" height="1" hidden></canvas><button class="btn sm danger" id="stLogoDel" type="button" hidden>Hapus logo</button></div>
     <button class="btn pri" id="stSave" type="button">Simpan pengaturan</button>
@@ -386,11 +414,11 @@ const DEF_PRODUCTS=[
  {id:'p7',name:'Kopi Sachet',cat:'toko',price:2000,unit:'pcs',code:''},
  {id:'p8',name:'Gula Pasir 1 kg',cat:'toko',price:18000,unit:'kg',code:''}
 ];
-const DEF_SET={name:'PERTAMINI MAJU',addr:'Jl. Raya Contoh No. 1',phone:'TLP 0812-0000-0000',cashier:'',footer:'TERIMAKASIH ATAS KUNJUNGAN ANDA',mode:'bbm',pumps:1,rno:0,
+const DEF_SET={name:'TOKO MAJU',addr:'Jl. Raya Contoh No. 1',phone:'TLP 0812-0000-0000',cashier:'',footer:'TERIMAKASIH ATAS KUNJUNGAN ANDA',header:'',shNo:true,shCashier:true,shUnit:true,shCount:true,mode:'toko',pumps:1,rno:0,
  method:(navigator.bluetooth?'rawbt':'rawbt'),cols:32,feed:3,logo:''};
 let products=load('kt_products',null); const firstRun=!products; if(!products){products=DEF_PRODUCTS.slice();save('kt_products',products)}
 let trx=load('kt_trx',[]);
-let S=Object.assign({},DEF_SET,load('kt_settings',{}));
+let S=Object.assign({},DEF_SET,load('kt_settings',{}));if(!S.v3){S.v3=1;S.mode='toko';save('kt_settings',S)}
 let cart=[];
 
 /* ---------- toast ---------- */
@@ -529,33 +557,59 @@ function fuelSheet(p){let mode='rp';
   cart.push({k:uid(),pid:p.id,name:p.name,cat:'bbm',unit:'L',price:p.price,qty:Math.round(r.qty*1000)/1000,sub:r.sub});closeModal();renderCart()});
  quick();setTimeout(()=>val.focus(),50)}
 
-function cartTotal(){return cart.reduce((a,c)=>a+c.sub,0)}
+let payM='Tunai';
+function cartSub(){return cart.reduce((a,c)=>a+c.sub,0)}
+function cartDisc(){const sub=cartSub(),v=$('discType').value==='pct'?Math.round(sub*Math.min(100,parseFloat(String($('disc').value).replace(',','.'))||0)/100):num($('disc').value);return Math.min(sub,v)}
+function cartTotal(){return cartSub()-cartDisc()}
 function renderCart(){const el=$('cart');
- el.innerHTML=cart.length?cart.map(c=>`<div class="cart-item" data-k="${c.k}"><div class="nm">${esc(c.name)}</div><div class="sub">${rp(c.sub)}</div>
-  <div class="ctl">${c.cat==='bbm'?`<span class="tag bbm">BBM</span> ${fmtL(c.qty)} L × ${rp(c.price)}`:`<button class="qtybtn" type="button" data-a="-">−</button><b>${c.qty}</b><button class="qtybtn" type="button" data-a="+">+</button> × ${rp(c.price)}`}
-  <span class="grow"></span><button class="btn sm danger" type="button" data-a="x">Hapus</button></div></div>`).join(''):'<div class="empty">Belum ada barang. Ketuk barang atau bensin di atas.</div>';
- const t=cartTotal();$('cartTotal').textContent=rp(t);
+ el.innerHTML=cart.length?cart.map(c=>`<div class="cart-item" data-k="${c.k}"><div class="nm">${c.cat==='bbm'?esc(c.name):`<button type="button" data-a="e">${esc(c.name)}</button>`}</div><div class="sub">${rp(c.sub)}</div>
+  <div class="ctl">${c.cat==='bbm'?`<span class="tag bbm">BBM</span> ${fmtL(c.qty)} L × ${rp(c.price)}`:`<button class="qtybtn" type="button" data-a="-">−</button><b>${c.qty}</b><button class="qtybtn" type="button" data-a="+">+</button> × ${rp(c.price)} <button class="btn sm" type="button" data-a="e">Ubah</button>`}
+  <span class="grow"></span><button class="btn sm danger" type="button" data-a="x">Hapus</button></div></div>`).join(''):'<div class="empty">Belum ada barang. Ketuk barang di atas, atau tekan + Barang manual.</div>';
+ const t=cartTotal();$('cartSub').textContent=rp(cartSub());$('cartTotal').textContent=rp(t);
  $('quickPay').innerHTML=[['Uang pas',t],['20 rb',20000],['50 rb',50000],['100 rb',100000]].map(([l,v])=>`<button class="btn sm" type="button" data-v="${v}">${l}</button>`).join('');
  updChange()}
 $('cart').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.closest('.cart-item').dataset.k;const i=cart.findIndex(c=>c.k===k);if(i<0)return;const c=cart[i];
- if(b.dataset.a==='x')cart.splice(i,1);else if(b.dataset.a==='+'){c.qty++;c.sub=c.qty*c.price}else if(b.dataset.a==='-'){c.qty--;if(c.qty<=0)cart.splice(i,1);else c.sub=c.qty*c.price}renderCart()});
+ if(b.dataset.a==='e'){itemSheet(c);return}if(b.dataset.a==='x')cart.splice(i,1);else if(b.dataset.a==='+'){c.qty++;c.sub=c.qty*c.price}else if(b.dataset.a==='-'){c.qty--;if(c.qty<=0)cart.splice(i,1);else c.sub=c.qty*c.price}renderCart()});
+function itemSheet(c){const isNew=!c;c=c||{k:uid(),pid:null,name:'',cat:'toko',unit:'pcs',price:0,qty:1,sub:0};
+ openModal(`<h3>${isNew?'Barang manual':'Ubah barang di keranjang'}</h3>
+ <label class="f">Nama barang<input id="isName" value="${esc(c.name)}" placeholder="mis. Jasa fotokopi"></label>
+ <div class="row"><label class="f">Harga satuan (Rp)<input id="isPrice" inputmode="numeric" value="${c.price?rpn(c.price):''}"></label>
+ <label class="f">Jumlah<input id="isQty" inputmode="decimal" value="${String(c.qty).replace('.',',')}"></label>
+ <label class="f">Satuan<input id="isUnit" value="${esc(c.unit)}"></label></div>
+ ${isNew?'<label class="simtoggle"><input type="checkbox" id="isSave"> Simpan juga ke daftar barang</label>':'<p class="muted small" style="margin:0">Perubahan harga di sini hanya untuk transaksi ini.</p>'}
+ <div class="row"><button class="btn grow" type="button" data-close>Batal</button><button class="btn pri grow" type="button" id="isOk">${isNew?'Masukkan ke keranjang':'Simpan'}</button></div>`);
+ $('isPrice').addEventListener('input',()=>{const n=num($('isPrice').value);$('isPrice').value=n?rpn(n):''});
+ $('isOk').addEventListener('click',()=>{const name=$('isName').value.trim(),price=num($('isPrice').value),qty=parseFloat(String($('isQty').value).replace(',','.'));
+  if(!name){toast('Nama barang masih kosong');return}if(!(qty>0)){toast('Jumlah harus lebih dari 0');return}
+  c.name=name;c.price=price;c.qty=Math.round(qty*1000)/1000;c.unit=$('isUnit').value.trim()||'pcs';c.sub=Math.round(c.price*c.qty);
+  if(isNew){cart.push(c);if($('isSave').checked&&price){products.push({id:uid(),name,cat:'toko',price,unit:c.unit,code:''});save('kt_products',products);renderGrid()}}
+  closeModal();renderCart()});setTimeout(()=>{const el=$(isNew?'isName':'isPrice');if(el)el.focus()},50)}
+$('manualAdd').addEventListener('click',()=>itemSheet(null));
+$('disc').addEventListener('input',()=>{if($('discType').value==='rp'){const n=num($('disc').value);$('disc').value=n?rpn(n):''}renderCart()});
+$('discType').addEventListener('change',()=>{$('disc').value='';renderCart()});
+$('payMethod').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;payM=b.dataset.m;$('payMethod').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('cashBox').hidden=payM!=='Tunai'});
 function updChange(){const p=num($('paid').value),t=cartTotal(),ch=p-t;$('change').textContent=p?(ch<0?'Kurang '+rp(-ch):rp(ch)):'Rp0';$('change').style.color=p&&ch<0?'var(--danger)':''}
 $('paid').addEventListener('input',()=>{const n=num($('paid').value);$('paid').value=n?rpn(n):'';updChange()});
 $('quickPay').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('paid').value=rpn(+b.dataset.v);updChange()});
-let clr=0;$('clearCart').addEventListener('click',()=>{if(!cart.length)return;if(Date.now()-clr>3000){clr=Date.now();toast('Ketuk "Kosongkan" sekali lagi untuk menghapus semua isi keranjang');return}cart=[];$('paid').value='';renderCart()});
+let clr=0;$('clearCart').addEventListener('click',()=>{if(!cart.length)return;if(Date.now()-clr>3000){clr=Date.now();toast('Ketuk "Kosongkan" sekali lagi untuk menghapus semua isi keranjang');return}cart=[];resetPay();renderCart()});
 
 function nextId(){const d=new Date(),k=dayKey(d).replace(/-/g,'');const n=trx.filter(t=>t.id.indexOf(k)===4).length+1;return 'TRX-'+k+'-'+String(n).padStart(3,'0')}
-function receiptDoc(t){if(t.style==='spbu')return spbuDoc(t);const d=Doc();if(logoC)d.img(logoC);d.tx(S.name,{a:1,big:true});if(S.addr)d.tx(S.addr,{a:1});if(S.phone)d.tx(S.phone,{a:1});d.hr();
- d.lr('No',t.id);d.lr(fmtDT(t.ts),t.cashier?'Kasir: '+t.cashier:'');d.hr();
- t.items.forEach(c=>{d.tx(c.name);d.lr(c.cat==='bbm'?' '+fmtL(c.qty)+' L x '+rpn(c.price):' '+c.qty+' '+c.unit+' x '+rpn(c.price),rpn(c.sub))});
- d.hr();d.lr('TOTAL',rp(t.total),{b:true});d.lr('Bayar',rp(t.paid));d.lr('Kembali',rp(t.change));
+function receiptDoc(t){if(t.style==='spbu')return spbuDoc(t);const d=Doc();if(logoC)d.img(logoC);d.tx(S.name,{a:1,big:true});if(S.header)d.tx(S.header,{a:1});if(S.addr)d.tx(S.addr,{a:1});if(S.phone)d.tx(S.phone,{a:1});d.hr();
+ if(S.shNo)d.lr('No',t.id);d.lr(fmtDT(t.ts),S.shCashier&&t.cashier?'Kasir: '+t.cashier:'');if(t.cust)d.tx('Pelanggan: '+t.cust);d.hr();
+ const q=c=>String(c.qty).replace('.',',');
+ t.items.forEach(c=>{d.tx(c.name);d.lr(c.cat==='bbm'?' '+fmtL(c.qty)+' L x '+rpn(c.price):' '+q(c)+(S.shUnit?' '+c.unit:'')+' x '+rpn(c.price),rpn(c.sub))});
+ d.hr();if(S.shCount)d.lr('Jumlah barang',String(Math.round(t.items.reduce((a,c)=>a+(c.cat==='bbm'?1:c.qty),0)*1000)/1000).replace('.',','));
+ if(t.disc){d.lr('Subtotal',rp(t.total+t.disc));d.lr('Diskon'+(t.discPct?' '+t.discPct+'%':''),'-'+rp(t.disc))}
+ d.lr('TOTAL',rp(t.total),{b:true});const m=t.method||'Tunai';if(m==='Tunai'){d.lr('Tunai',rp(t.paid));d.lr('Kembali',rp(t.change))}else d.lr('Dibayar via',m);
+ if(t.note){d.hr();d.tx(t.note)}
  const L=t.items.filter(c=>c.cat==='bbm').reduce((a,c)=>a+c.qty,0);if(L>0)d.lr('Total BBM',fmtL(L)+' L');d.hr();
  if(S.footer)d.tx(S.footer,{a:1});return d}
-async function checkout(doPrint){if(!cart.length){toast('Keranjang masih kosong');return}const total=cartTotal();let paid=num($('paid').value);if(!paid)paid=total;
+function resetPay(){$('paid').value='';$('disc').value='';$('custName').value='';$('custNote').value='';$('extraBox').open=false}
+async function checkout(doPrint){if(!cart.length){toast('Keranjang masih kosong');return}const total=cartTotal(),disc=cartDisc();let paid=payM==='Tunai'?num($('paid').value):total;if(!paid)paid=total;
  if(paid<total){toast('Uang dibayar kurang '+rp(total-paid));return}
- const t={id:nextId(),ts:Date.now(),cashier:S.cashier,items:cart.map(c=>({name:c.name,cat:c.cat,unit:c.unit,price:c.price,qty:c.qty,sub:c.sub})),total,paid,change:paid-total};
- trx.push(t);if(trx.length>5000)trx=trx.slice(-5000);save('kt_trx',trx);stockMove(t.items,-1);lowStockWarn(t.items);cart=[];$('paid').value='';renderCart();
- toast('Tersimpan. Kembalian '+rp(t.change),4000);if(doPrint)await printDoc(receiptDoc(t))}
+ const t={id:nextId(),ts:Date.now(),cashier:S.cashier,items:cart.map(c=>({name:c.name,cat:c.cat,unit:c.unit,price:c.price,qty:c.qty,sub:c.sub})),total,paid,change:paid-total,disc,discPct:$('discType').value==='pct'&&disc?$('disc').value:'',method:payM,cust:$('custName').value.trim(),note:$('custNote').value.trim()};
+ trx.push(t);if(trx.length>5000)trx=trx.slice(-5000);save('kt_trx',trx);stockMove(t.items,-1);lowStockWarn(t.items);cart=[];resetPay();renderCart();
+ toast(t.method==='Tunai'?'Tersimpan. Kembalian '+rp(t.change):'Tersimpan ('+t.method+')',4000);if(doPrint)await printDoc(receiptDoc(t))}
 $('payPrint').addEventListener('click',()=>checkout(true));
 $('payOnly').addEventListener('click',()=>checkout(false));
 
@@ -656,7 +710,7 @@ $('dayPick').value=dayKey(new Date());$('dayPick').addEventListener('input',rend
 function dayTrx(){const k=$('dayPick').value||dayKey(new Date());return trx.filter(t=>dayKey(new Date(t.ts))===k)}
 function summary(list){const s={n:list.length,total:0,bbmRp:0,bbmL:0,tokoRp:0,per:{}};list.forEach(t=>t.items.forEach(c=>{s.total+=c.sub;if(c.cat==='bbm'){s.bbmRp+=c.sub;s.bbmL+=c.qty}else s.tokoRp+=c.sub;
  const p=s.per[c.name]||(s.per[c.name]={q:0,rp:0,n:0,cat:c.cat,unit:c.unit});p.q+=c.qty;p.rp+=c.sub;p.n++;
- if(c.cat==='bbm'){const k=pad2(t.pump||1);s.pump=s.pump||{};const q=s.pump[k]||(s.pump[k]={L:0,rp:0,n:0});q.L+=c.qty;q.rp+=c.sub;q.n++}}));s.pump=s.pump||{};return s}
+ if(c.cat==='bbm'){const k=pad2(t.pump||1);s.pump=s.pump||{};const q=s.pump[k]||(s.pump[k]={L:0,rp:0,n:0});q.L+=c.qty;q.rp+=c.sub;q.n++}}));s.pump=s.pump||{};list.forEach(t=>{if(t.disc){s.total-=t.disc;s.tokoRp-=t.disc}});return s}
 function rekapTables(s){const bb=Object.keys(s.per).filter(n=>s.per[n].cat==='bbm'),pk=Object.keys(s.pump).sort();if(!bb.length)return'';
  let h='<div class="label" style="margin-top:6px">Per jenis BBM</div><div style="overflow-x:auto"><table class="rk"><tr><th>BBM</th><th>Trx</th><th>Liter</th><th>Rupiah</th></tr>'+bb.map(n=>`<tr><td>${esc(n)}</td><td>${s.per[n].n}</td><td>${fmtL(s.per[n].q)}</td><td>${rpn(s.per[n].rp)}</td></tr>`).join('')+'</table></div>';
  if(pk.length>1||S.pumps>1)h+='<div class="label" style="margin-top:10px">Per pompa</div><div style="overflow-x:auto"><table class="rk"><tr><th>Pompa</th><th>Trx</th><th>Liter</th><th>Rupiah</th></tr>'+pk.map(k=>`<tr><td>${k}</td><td>${s.pump[k].n}</td><td>${fmtL(s.pump[k].L)}</td><td>${rpn(s.pump[k].rp)}</td></tr>`).join('')+'</table></div>';
@@ -681,7 +735,7 @@ const HELP={
  ble:'Untuk printer yang punya Bluetooth 4.0 (BLE). Tekan Sambungkan, lalu pilih printer di daftar (biasanya bernama MPT-II, Printer001 atau BlueTooth Printer). Kalau printer tidak muncul di daftar, printer Anda memakai Bluetooth klasik, jadi pilih cara <b>RawBT</b>.',
  serial:'Untuk Chrome Android versi terbaru. Pairing dulu printer di Pengaturan &gt; Bluetooth HP (PIN 0000 atau 1234), lalu tekan Sambungkan dan pilih printernya. Kalau gagal, pilih cara <b>RawBT</b>.'};
 function fillSettings(){$('stMode').value=S.mode;$('stPumps').value=String(S.pumps);$('stMethod').value=S.method;$('methodHelp').innerHTML=HELP[S.method];$('stCols').value=String(S.cols);$('stFeed').value=String(S.feed);
- $('stName').value=S.name;$('stAddr').value=S.addr;$('stPhone').value=S.phone;$('stCashier').value=S.cashier;$('stFooter').value=S.footer;drawLogoPv()}
+ $('stName').value=S.name;$('stAddr').value=S.addr;$('stPhone').value=S.phone;$('stCashier').value=S.cashier;$('stFooter').value=S.footer;$('stHeader').value=S.header||'';['shNo','shCashier','shUnit','shCount'].forEach(k=>$(k).checked=!!S[k]);drawLogoPv()}
 function drawLogoPv(){const c=$('logoPv');if(logoC){c.width=logoC.width;c.height=logoC.height;c.getContext('2d').drawImage(logoC,0,0);c.hidden=false;$('stLogoDel').hidden=false}else{c.hidden=true;$('stLogoDel').hidden=true}}
 function saveSet(){save('kt_settings',S);$('shopTitle').textContent=S.name||'Kasir Toko';updChip()}
 $('stMethod').addEventListener('change',()=>{S.method=$('stMethod').value;$('methodHelp').innerHTML=HELP[S.method];saveSet()});
@@ -689,7 +743,7 @@ $('stMode').addEventListener('change',()=>{S.mode=$('stMode').value;saveSet();ap
 $('stPumps').addEventListener('change',()=>{S.pumps=+$('stPumps').value;saveSet();renderFuel()});
 $('stCols').addEventListener('change',()=>{S.cols=+$('stCols').value;saveSet()});
 $('stFeed').addEventListener('change',()=>{S.feed=+$('stFeed').value;saveSet()});
-$('stSave').addEventListener('click',()=>{setTimeout(fCalc,0);S.name=$('stName').value.trim()||'TOKO SAYA';S.addr=$('stAddr').value.trim();S.phone=$('stPhone').value.trim();S.cashier=$('stCashier').value.trim();S.footer=$('stFooter').value.trim();saveSet();toast('Pengaturan disimpan')});
+$('stSave').addEventListener('click',()=>{setTimeout(fCalc,0);S.name=$('stName').value.trim()||'TOKO SAYA';S.addr=$('stAddr').value.trim();S.phone=$('stPhone').value.trim();S.cashier=$('stCashier').value.trim();S.footer=$('stFooter').value.trim();S.header=$('stHeader').value.trim();['shNo','shCashier','shUnit','shCount'].forEach(k=>S[k]=$(k).checked);saveSet();toast('Pengaturan disimpan')});
 $('stLogo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const img=await loadImg(await fileToDataURL(f));const c=mono(img,Math.min(256,img.width),'thr',128);S.logo=c.toDataURL('image/png');await loadLogo();saveSet();drawLogoPv();toast('Logo disimpan')}catch(er){toast(er.message)}});
 $('stLogoDel').addEventListener('click',()=>{S.logo='';logoC=null;saveSet();drawLogoPv();$('stLogo').value=''});
 $('stConnect').addEventListener('click',async()=>{try{await connect()}catch(e){toast(e.message||String(e),6000)}});
